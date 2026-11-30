@@ -649,19 +649,33 @@
     else $('ttWrap').style.display = 'none';
     $('ttOn').checked = ttOn;
     var events = (ev.events || []).concat(expandRecurring(ev));
-    // 같은 행사(who)로 연결되고 기간·시간이 같은 출장은 한 줄로 묶는다.
+    // 출장은 행사의 who 또는 조회 때 붙은 event 제목으로 행사에 연결한다.
+    // 기간·시간이 같고 연결 행사가 같거나 같은 묶음(group)이면 한 줄로 합친다.
+    var trips = ((uwin && uwin.events) || []).concat(ev.manualLeaves || []).map(function (e) {
+      return { e: e, linked: events.filter(function (x) {
+        return e.type === '출장' && ((x.who || []).indexOf(e.name) >= 0 || x.title === e.event) && x.date <= e.end && (x.endDate || x.date) >= e.start;
+      }) };
+    });
+    var shared = {}; // 같은 묶음은 연결 행사를 함께 쓴다
+    trips.forEach(function (it) {
+      if (!it.e.group) return;
+      var s = shared[it.e.group] || (shared[it.e.group] = []);
+      it.linked.forEach(function (x) { if (s.indexOf(x) < 0) s.push(x); });
+    });
     var rows = [], groups = {};
-    ((uwin && uwin.events) || []).concat(ev.manualLeaves || []).forEach(function (e) {
-      var linked = events.filter(function (x) {
-        return e.type === '출장' && (x.who || []).indexOf(e.name) >= 0 && x.date <= e.end && (x.endDate || x.date) >= e.start;
-      });
-      var key = linked.length ? [e.start, e.end, e.from || '', e.to || ''].concat(linked.map(function (x) { return events.indexOf(x); })).join('|') : '';
+    trips.forEach(function (it) {
+      var e = it.e, linked = e.group ? shared[e.group] : it.linked;
+      var same = linked.length ? linked.map(function (x) { return events.indexOf(x); }).sort().join(',') : (e.group || '');
+      var key = same ? [e.start, e.end, e.from || '', e.to || '', same].join('|') : '';
       if (key && groups[key]) { groups[key].members.push(e); return; }
       var r = { members: [e], linked: linked };
       if (key) groups[key] = r;
       rows.push(r);
     });
     rows.forEach(function (r) {
+      var order = (r.linked[0] && r.linked[0].who) || []; // 이름 순서는 who에 적은 순서
+      var rank = function (m) { var i = order.indexOf(m.name); return i < 0 ? order.length : i; };
+      r.members.sort(function (a, b) { return rank(a) - rank(b); });
       var e = r.members[0], kind = e.type === '출장' ? 'trip' : 'leave';
       var names = r.members.map(function (m) { return m.name; }).join(', ');
       var sp = { kind: kind, start: e.start, end: e.end, label: '(' + e.type + ') ' + names, time: e.from ? e.from + '~' + e.to : '', range: e.start !== e.end ? md(e.start) + '~' + md(e.end) : '' };
