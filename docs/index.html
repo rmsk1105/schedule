@@ -545,13 +545,15 @@
         } else {
           var e = it.e;
           t.appendChild(el('span', 'tag ' + it.kind, e.type));
-          t.appendChild(document.createTextNode(e.name));
+          t.appendChild(document.createTextNode(it.names));
           row.appendChild(t);
           var sub = [];
           if (e.start !== e.end) sub.push(md(e.start) + ' ~ ' + md(e.end));
           if (e.from) sub.push(e.from + '~' + e.to);
           if (sub.length) row.appendChild(el('div', 's', sub.join(' · ')));
-          if (e.purpose) row.appendChild(el('div', 's', '출장목적: ' + e.purpose));
+          it.members.forEach(function (m) {
+            if (m.purpose) row.appendChild(el('div', 's', '출장목적' + (it.members.length > 1 ? '(' + m.name + ')' : '') + ': ' + m.purpose));
+          });
           if (it.linked && it.linked.length) row.appendChild(el('div', 's', '행사: ' + it.linked.map(function (z) { return z.title; }).join(', ')));
         }
         sec.appendChild(row);
@@ -647,14 +649,24 @@
     else $('ttWrap').style.display = 'none';
     $('ttOn').checked = ttOn;
     var events = (ev.events || []).concat(expandRecurring(ev));
+    // 같은 행사(who)로 연결되고 기간·시간이 같은 출장은 한 줄로 묶는다.
+    var rows = [], groups = {};
     ((uwin && uwin.events) || []).concat(ev.manualLeaves || []).forEach(function (e) {
-      var kind = e.type === '출장' ? 'trip' : 'leave';
       var linked = events.filter(function (x) {
         return e.type === '출장' && (x.who || []).indexOf(e.name) >= 0 && x.date <= e.end && (x.endDate || x.date) >= e.start;
       });
-      var sp = { kind: kind, start: e.start, end: e.end, label: '(' + e.type + ') ' + e.name, time: e.from ? e.from + '~' + e.to : '', range: e.start !== e.end ? md(e.start) + '~' + md(e.end) : '' };
+      var key = linked.length ? [e.start, e.end, e.from || '', e.to || ''].concat(linked.map(function (x) { return events.indexOf(x); })).join('|') : '';
+      if (key && groups[key]) { groups[key].members.push(e); return; }
+      var r = { members: [e], linked: linked };
+      if (key) groups[key] = r;
+      rows.push(r);
+    });
+    rows.forEach(function (r) {
+      var e = r.members[0], kind = e.type === '출장' ? 'trip' : 'leave';
+      var names = r.members.map(function (m) { return m.name; }).join(', ');
+      var sp = { kind: kind, start: e.start, end: e.end, label: '(' + e.type + ') ' + names, time: e.from ? e.from + '~' + e.to : '', range: e.start !== e.end ? md(e.start) + '~' + md(e.end) : '' };
       spans.push(sp);
-      eachDay(e.start, e.end, function (k) { add(k, { kind: kind, e: e, linked: linked, sp: sp }); });
+      eachDay(e.start, e.end, function (k) { add(k, { kind: kind, e: e, members: r.members, names: names, linked: r.linked, sp: sp }); });
     });
     events.forEach(function (x) {
       var end = x.endDate || x.date;
