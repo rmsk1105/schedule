@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-10T22:34:41.641Z",
-  "rangeFrom": "2026-12-11",
-  "rangeTo": "2027-01-08",
+  "generatedAt": "2026-12-11T22:34:41.292Z",
+  "rangeFrom": "2026-12-14",
+  "rangeTo": "2027-01-11",
   "events": [
     {
       "name": "이상욱",
@@ -262,9 +262,9 @@
       "to": null
     },
     {
-      "name": "한범승",
+      "name": "조인주",
       "type": "출장",
-      "start": "2026-12-15",
+      "start": "2026-12-16",
       "end": "2026-12-16",
       "from": null,
       "to": null
