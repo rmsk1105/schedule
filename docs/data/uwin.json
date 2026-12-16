@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-15T22:34:59.616Z",
-  "rangeFrom": "2026-12-16",
+  "generatedAt": "2026-12-16T22:34:56.957Z",
+  "rangeFrom": "2026-12-17",
   "rangeTo": "2027-01-15",
   "events": [
     {
@@ -295,6 +295,15 @@
       "from": null,
       "to": null,
       "purpose": "일반출장"
+    },
+    {
+      "name": "이윤호",
+      "type": "출장",
+      "start": "2026-12-18",
+      "end": "2026-12-18",
+      "from": null,
+      "to": null,
+      "purpose": "협의회및세미나"
     }
   ]
 }
