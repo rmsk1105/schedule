@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T22:34:56.957Z",
+  "generatedAt": "2026-12-17T07:12:20.868Z",
   "rangeFrom": "2026-12-17",
   "rangeTo": "2027-01-15",
   "events": [
@@ -304,6 +304,14 @@
       "from": null,
       "to": null,
       "purpose": "협의회및세미나"
+    },
+    {
+      "name": "조인주",
+      "type": "연가",
+      "start": "2026-12-22",
+      "end": "2026-12-22",
+      "from": null,
+      "to": null
     }
   ]
 }
