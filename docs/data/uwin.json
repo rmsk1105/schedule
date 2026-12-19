@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-18T22:34:47.807Z",
-  "rangeFrom": "2026-12-18",
-  "rangeTo": "2027-01-18",
+  "generatedAt": "2026-12-19T22:34:53.810Z",
+  "rangeFrom": "2026-12-21",
+  "rangeTo": "2027-01-19",
   "events": [
     {
       "name": "이상욱",
@@ -353,6 +353,15 @@
       "end": "2026-12-23",
       "from": null,
       "to": null
+    },
+    {
+      "name": "이상욱",
+      "type": "출장",
+      "start": "2027-01-19",
+      "end": "2027-01-20",
+      "from": null,
+      "to": null,
+      "purpose": "학회(학술회의)"
     }
   ]
 }
