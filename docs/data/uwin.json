@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-21T22:35:24.093Z",
-  "rangeFrom": "2026-12-21",
-  "rangeTo": "2027-01-21",
+  "generatedAt": "2026-12-22T22:35:09.992Z",
+  "rangeFrom": "2026-12-22",
+  "rangeTo": "2027-01-22",
   "events": [
     {
       "name": "이상욱",
@@ -371,6 +371,14 @@
       "from": null,
       "to": null,
       "purpose": "일반출장"
+    },
+    {
+      "name": "장준민",
+      "type": "연가",
+      "start": "2026-12-24",
+      "end": "2026-12-24",
+      "from": null,
+      "to": null
     },
     {
       "name": "이상욱",
