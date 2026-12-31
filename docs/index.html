@@ -76,18 +76,21 @@
   .cell.blank { cursor:default; background:transparent !important; }
   .cell.selected { box-shadow:inset 0 0 0 2px var(--brand); }
   .cell:focus-visible { outline:2px solid var(--brand); outline-offset:-2px; }
-  .num { position:relative; grid-row:1; pointer-events:none; padding:6px 0 2px 8px; font-size:13px; font-weight:600; height:34px; }
+  .num { position:relative; grid-row:1; pointer-events:none; padding:6px 0 2px 8px; font-size:13px; font-weight:600; min-height:34px; }
   .num span { display:inline-grid; place-items:center; min-width:26px; height:26px; border-radius:13px; padding:0 4px; }
   .num.sun { color:var(--sun); } .num.sat { color:var(--sat); }
   .num.past { opacity:.45; }
-  .num.hol { color:var(--sun); display:flex; align-items:center; gap:4px; }
-  .num.hol span { flex:none; }
+  .num.hol { color:var(--sun); }
+  .num.hol, .num.has-note { display:flex; align-items:center; align-self:start; gap:4px; }
+  .num > div { min-width:0; line-height:1.15; }
+  .num em { display:block; }
+  .num em.ac { color:var(--muted); }
+  .num span { flex:none; }
   .num em, .wv-day em { font-style:normal; font-size:11px; font-weight:600; line-height:1.15; word-break:keep-all; min-width:0; }
   .wv-day em { display:block; margin-top:2px; }
   .wv-day.hol, .wv-day.hol b, .wv-day.sat.hol, .wv-day.sat.hol b, .daycard.hol .dh, .daycard.sat.hol .dh { color:var(--sun); }
   @media (max-width:900px) { .num em, .wv-day em { font-size:10px; } }
   .num.today span { font-weight:800; box-shadow:inset 0 0 0 2px var(--today-line); }
-  .acad { pointer-events:none; position:absolute; padding:0 4px 0 10px; font-size:11.5px; line-height:1.35; font-weight:600; color:var(--muted); word-break:keep-all; overflow-wrap:anywhere; }
   .wv-day em.ac, .daycard .ac { color:var(--muted); }
   .daycard .ac { font-size:13px; font-weight:600; }
   /* 갤럭시 캘린더 스타일: 왼쪽 색 선 + 일반 글씨. 여러 날 이어지는 일정만 옅은 배경으로 연결 */
@@ -455,6 +458,7 @@
         bg.appendChild(cell);
       }
       week.appendChild(bg);
+      var nums = [];
       for (var c2 = 0; c2 < 7; c2++) {
         var dn2 = base + c2;
         var nm = el('div', 'num' + (c2 === 0 ? ' sun' : '') + (c2 === 6 ? ' sat' : ''));
@@ -464,9 +468,15 @@
           if (k3 < todayIso) nm.className += ' past';
           if (k3 === todayIso) nm.className += ' today';
           nm.appendChild(el('span', null, String(dn2)));
-          if (holidays[k3]) { nm.className += ' hol'; nm.appendChild(el('em', null, holidays[k3])); }
+          if (holidays[k3] || academic[k3]) {
+            nm.className += holidays[k3] ? ' hol' : ' has-note';
+            var side = el('div');
+            if (holidays[k3]) side.appendChild(el('em', null, holidays[k3]));
+            (academic[k3] || []).forEach(function (t) { side.appendChild(el('em', 'ac', t)); });
+            nm.appendChild(side);
+          }
         }
-        week.appendChild(nm);
+        week.appendChild(nm); nums.push(nm);
       }
       var pending = [];
       if (vFirst) {
@@ -480,22 +490,9 @@
         pending = segs;
       }
       weeksEl.appendChild(week);
-      var notes = [];
-      for (var c5 = 0; c5 < 7; c5++) {
-        var dn5 = base + c5, k5 = y + '-' + pad(m + 1) + '-' + pad(dn5);
-        if (dn5 >= 1 && dn5 <= days && academic[k5]) notes.push({ col: c5, text: academic[k5] });
-      }
-      if (pending.length || notes.length) {
+      if (pending.length) {
         // 옆 칸과 줄을 맞추지 않고, 각 날짜 칸 안에서 위에서부터 붙여 쌓는다 (여러 날 막대는 걸치는 칸 중 가장 아래 기준)
         var colBottom = [0, 0, 0, 0, 0, 0, 0], GAP = 3, maxBottom = 0;
-        notes.forEach(function (nt) {
-          var a = el('div', 'acad');
-          nt.text.forEach(function (t) { a.appendChild(el('div', null, t)); });
-          a.style.left = (nt.col * 100 / 7) + '%'; a.style.width = (100 / 7) + '%'; a.style.top = '34px';
-          week.appendChild(a);
-          colBottom[nt.col] = 34 + a.offsetHeight + GAP;
-          maxBottom = Math.max(maxBottom, colBottom[nt.col]);
-        });
         pending.forEach(function (sg) {
           var b = el('div', 'bar ' + sg.sp.kind + (sg.sp.start !== sg.sp.end ? ' multi' : '') + (sg.cl ? ' cl' : '') + (sg.cr ? ' cr' : ''), spanLabel(sg.sp));
           b.style.left = 'calc(' + (sg.cs * 100 / 7) + '% + ' + (sg.cl ? '0px' : 'var(--m)') + ')';
@@ -503,7 +500,7 @@
           b.title = spanLabel(sg.sp) + (sg.sp.range ? ' (' + sg.sp.range + ')' : '');
           week.appendChild(b);
           var top = 0; for (var c3 = sg.cs; c3 <= sg.ce; c3++) top = Math.max(top, colBottom[c3]);
-          if (!top) top = 36;
+          if (!top) for (var c6 = sg.cs; c6 <= sg.ce; c6++) top = Math.max(top, nums[c6].offsetHeight + 2);
           b.style.top = top + 'px';
           var bt = top + b.offsetHeight + GAP;
           for (var c4 = sg.cs; c4 <= sg.ce; c4++) colBottom[c4] = bt;
