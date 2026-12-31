@@ -80,6 +80,12 @@
   .num span { display:inline-grid; place-items:center; min-width:26px; height:26px; border-radius:13px; padding:0 4px; }
   .num.sun { color:var(--sun); } .num.sat { color:var(--sat); }
   .num.past { opacity:.45; }
+  .num.hol { color:var(--sun); display:flex; align-items:center; gap:4px; }
+  .num.hol span { flex:none; }
+  .num em, .wv-day em { font-style:normal; font-size:11px; font-weight:600; line-height:1.15; word-break:keep-all; min-width:0; }
+  .wv-day em { display:block; margin-top:2px; }
+  .wv-day.hol, .wv-day.hol b, .wv-day.sat.hol, .wv-day.sat.hol b, .daycard.hol .dh, .daycard.sat.hol .dh { color:var(--sun); }
+  @media (max-width:900px) { .num em, .wv-day em { font-size:10px; } }
   .num.today span { font-weight:800; box-shadow:inset 0 0 0 2px var(--today-line); }
   /* 갤럭시 캘린더 스타일: 왼쪽 색 선 + 일반 글씨. 여러 날 이어지는 일정만 옅은 배경으로 연결 */
   .trip { --c:var(--c-trip); --t:var(--t-trip); }
@@ -265,7 +271,7 @@
 
   // ── 월간/주간 전환 ──
   var mode = 'month', weekStart = null;   // weekStart: 보고 있는 주의 일요일(YYYY-MM-DD)
-  var timetables = [], holidays = [], ttOn = false;
+  var timetables = [], holidays = {}, ttOn = false;   // holidays: 날짜 → 공휴일 이름
   try { ttOn = localStorage.getItem('ttOn') === '1'; } catch (e) {}
   var PX = 48;                           // 주간 보기에서 1시간 높이(px)
   function weekMode() { return mode === 'week' && window.innerWidth > 640; }
@@ -322,6 +328,7 @@
       bt.type = 'button'; bt.setAttribute('data-date', k);
       bt.appendChild(document.createTextNode(DOW[i]));
       bt.appendChild(el('b', null, String(Number(k.slice(8)))));
+      if (holidays[k]) { bt.className += ' hol'; bt.appendChild(el('em', null, holidays[k])); }
       hd.appendChild(bt);
     });
     head.appendChild(hd); root.appendChild(head);
@@ -362,7 +369,7 @@
     days.forEach(function (k) {
       var col = el('div', 'wv-col' + (k === todayIso ? ' today' : '')); col.style.height = H + 'px'; col.setAttribute('data-date', k);
       for (var h2 = hs; h2 <= he; h2++) { var hl = el('div', 'hl'); hl.style.top = ((h2 - hs) * PX) + 'px'; col.appendChild(hl); }
-      if (ttOn && holidays.indexOf(k) < 0) {
+      if (ttOn && !holidays[k]) {
         var dow = new Date(k + 'T12:00:00').getDay();
         timetables.forEach(function (tt) {
           if ((tt.from && k < tt.from) || (tt.until && k > tt.until)) return;
@@ -440,7 +447,7 @@
         if (!vFirst) vFirst = k; vLast = k;
         var cell = el('button', 'cell' + (k === todayIso ? ' today' : '') + (k === selected ? ' selected' : ''));
         cell.type = 'button'; cell.setAttribute('data-date', k);
-        cell.setAttribute('aria-label', (m + 1) + '월 ' + dn + '일, 일정 ' + (items[k] || []).length + '건');
+        cell.setAttribute('aria-label', (m + 1) + '월 ' + dn + '일, ' + (holidays[k] ? holidays[k] + ', ' : '') + '일정 ' + (items[k] || []).length + '건');
         bg.appendChild(cell);
       }
       week.appendChild(bg);
@@ -453,6 +460,7 @@
           if (k3 < todayIso) nm.className += ' past';
           if (k3 === todayIso) nm.className += ' today';
           nm.appendChild(el('span', null, String(dn2)));
+          if (holidays[k3]) { nm.className += ' hol'; nm.appendChild(el('em', null, holidays[k3])); }
         }
         week.appendChild(nm);
       }
@@ -497,12 +505,12 @@
       // 이어지는 일정은 시작한 날(달의 첫날이면 그 달에서 처음 보이는 날)에 한 번만 보여준다.
       var l2 = all2.filter(function (it) { return it.sp.start === k2 || d2 === 1; });
       var going = k2 === todayIso ? all2.filter(function (it) { return l2.indexOf(it) < 0; }) : [];
-      if (!l2.length && !going.length) continue;
+      if (!l2.length && !going.length && !holidays[k2]) continue;
       n++;
       var dw = new Date(y, m, d2).getDay();
-      var card = el('button', 'daycard' + (dw === 0 ? ' sun' : '') + (dw === 6 ? ' sat' : '') + (k2 < todayIso ? ' past' : '') + (k2 === todayIso ? ' today' : ''));
+      var card = el('button', 'daycard' + (dw === 0 ? ' sun' : '') + (dw === 6 ? ' sat' : '') + (k2 < todayIso ? ' past' : '') + (k2 === todayIso ? ' today' : '') + (holidays[k2] ? ' hol' : ''));
       card.type = 'button'; card.setAttribute('data-date', k2);
-      var dh = el('span', 'dh', (m + 1) + '월 ' + d2 + '일 (' + DOW[dw] + ')');
+      var dh = el('span', 'dh', (m + 1) + '월 ' + d2 + '일 (' + DOW[dw] + ')' + (holidays[k2] ? ' ' + holidays[k2] : ''));
       if (k2 === todayIso) dh.appendChild(el('span', 'tdy', '오늘'));
       card.appendChild(dh);
       l2.concat(going).forEach(function (it) {
@@ -522,7 +530,7 @@
     var d = new Date(k + 'T12:00:00');
     $('dBig').textContent = String(d.getDate());
     $('dTitle').textContent = d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + DOW[d.getDay()] + ')';
-    $('dSub').textContent = k === todayIso ? '오늘' : '';
+    $('dSub').textContent = [k === todayIso ? '오늘' : '', holidays[k] || ''].filter(Boolean).join(' · ');
     var body = $('dBody'); body.textContent = '';
     var list = sorted(k);
     if (!list.length) body.appendChild(el('div', 'empty', '등록된 일정이 없습니다.'));
@@ -612,13 +620,13 @@
   }
   // 반복 일정(예: 매주 화요일 회의)을 달력 범위의 날짜로 풀어낸다. 공휴일·휴회일(exclude)은 뺀다.
   function expandRecurring(ev) {
-    var out = [], hol = ev.holidays || [];
+    var out = [];
     var from = new Date(Math.floor(minMonth / 12), minMonth % 12, 1, 12), to = new Date(Math.floor(maxMonth / 12), maxMonth % 12 + 1, 0, 12);
     (ev.recurring || []).forEach(function (r) {
       for (var d = new Date(from); d <= to; d = new Date(d.getTime() + 86400000)) {
         var k = iso(d);
         if (d.getDay() !== r.weekday || (r.from && k < r.from) || (r.until && k > r.until)) continue;
-        if (hol.indexOf(k) >= 0 || (r.exclude || []).indexOf(k) >= 0) continue;
+        if (holidays[k] || (r.exclude || []).indexOf(k) >= 0) continue;
         out.push({ date: k, title: r.title, time: r.time || '', place: r.place || '', desc: r.desc || '',
                    dateText: d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + '(' + DOW[d.getDay()] + ')' });
       }
@@ -644,7 +652,7 @@
     }
     pill([{ t: '주간보고 반영 ' }, { b: ev.updatedAt || '아직 없음' }]);
 
-    timetables = ev.timetable || []; holidays = ev.holidays || [];
+    timetables = ev.timetable || []; holidays = {}; (ev.holidays || []).forEach(function (h) { holidays[h.date] = h.name; });
     if (timetables.length) $('ttLabel').textContent = timetables[0].label || '수업시간표';
     else $('ttWrap').style.display = 'none';
     $('ttOn').checked = ttOn;
