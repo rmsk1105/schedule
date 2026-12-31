@@ -87,6 +87,9 @@
   .wv-day.hol, .wv-day.hol b, .wv-day.sat.hol, .wv-day.sat.hol b, .daycard.hol .dh, .daycard.sat.hol .dh { color:var(--sun); }
   @media (max-width:900px) { .num em, .wv-day em { font-size:10px; } }
   .num.today span { font-weight:800; box-shadow:inset 0 0 0 2px var(--today-line); }
+  .acad { pointer-events:none; position:absolute; padding:0 4px 0 10px; font-size:11.5px; line-height:1.35; font-weight:600; color:var(--muted); word-break:keep-all; overflow-wrap:anywhere; }
+  .wv-day em.ac, .daycard .ac { color:var(--muted); }
+  .daycard .ac { font-size:13px; font-weight:600; }
   /* 갤럭시 캘린더 스타일: 왼쪽 색 선 + 일반 글씨. 여러 날 이어지는 일정만 옅은 배경으로 연결 */
   .trip { --c:var(--c-trip); --t:var(--t-trip); }
   .leave { --c:var(--c-leave); --t:var(--t-leave); }
@@ -271,7 +274,7 @@
 
   // ── 월간/주간 전환 ──
   var mode = 'month', weekStart = null;   // weekStart: 보고 있는 주의 일요일(YYYY-MM-DD)
-  var timetables = [], holidays = {}, ttOn = false;   // holidays: 날짜 → 공휴일 이름
+  var timetables = [], holidays = {}, academic = {}, ttOn = false;   // holidays: 날짜 → 공휴일 이름, academic: 날짜 → 학사일정 이름 목록
   try { ttOn = localStorage.getItem('ttOn') === '1'; } catch (e) {}
   var PX = 48;                           // 주간 보기에서 1시간 높이(px)
   function weekMode() { return mode === 'week' && window.innerWidth > 640; }
@@ -329,6 +332,7 @@
       bt.appendChild(document.createTextNode(DOW[i]));
       bt.appendChild(el('b', null, String(Number(k.slice(8)))));
       if (holidays[k]) { bt.className += ' hol'; bt.appendChild(el('em', null, holidays[k])); }
+      (academic[k] || []).forEach(function (t) { bt.appendChild(el('em', 'ac', t)); });
       hd.appendChild(bt);
     });
     head.appendChild(hd); root.appendChild(head);
@@ -447,7 +451,7 @@
         if (!vFirst) vFirst = k; vLast = k;
         var cell = el('button', 'cell' + (k === todayIso ? ' today' : '') + (k === selected ? ' selected' : ''));
         cell.type = 'button'; cell.setAttribute('data-date', k);
-        cell.setAttribute('aria-label', (m + 1) + '월 ' + dn + '일, ' + (holidays[k] ? holidays[k] + ', ' : '') + '일정 ' + (items[k] || []).length + '건');
+        cell.setAttribute('aria-label', (m + 1) + '월 ' + dn + '일, ' + (holidays[k] ? holidays[k] + ', ' : '') + (academic[k] ? academic[k].join(', ') + ', ' : '') + '일정 ' + (items[k] || []).length + '건');
         bg.appendChild(cell);
       }
       week.appendChild(bg);
@@ -476,9 +480,22 @@
         pending = segs;
       }
       weeksEl.appendChild(week);
-      if (pending.length) {
+      var notes = [];
+      for (var c5 = 0; c5 < 7; c5++) {
+        var dn5 = base + c5, k5 = y + '-' + pad(m + 1) + '-' + pad(dn5);
+        if (dn5 >= 1 && dn5 <= days && academic[k5]) notes.push({ col: c5, text: academic[k5] });
+      }
+      if (pending.length || notes.length) {
         // 옆 칸과 줄을 맞추지 않고, 각 날짜 칸 안에서 위에서부터 붙여 쌓는다 (여러 날 막대는 걸치는 칸 중 가장 아래 기준)
         var colBottom = [0, 0, 0, 0, 0, 0, 0], GAP = 3, maxBottom = 0;
+        notes.forEach(function (nt) {
+          var a = el('div', 'acad');
+          nt.text.forEach(function (t) { a.appendChild(el('div', null, t)); });
+          a.style.left = (nt.col * 100 / 7) + '%'; a.style.width = (100 / 7) + '%'; a.style.top = '34px';
+          week.appendChild(a);
+          colBottom[nt.col] = 34 + a.offsetHeight + GAP;
+          maxBottom = Math.max(maxBottom, colBottom[nt.col]);
+        });
         pending.forEach(function (sg) {
           var b = el('div', 'bar ' + sg.sp.kind + (sg.sp.start !== sg.sp.end ? ' multi' : '') + (sg.cl ? ' cl' : '') + (sg.cr ? ' cr' : ''), spanLabel(sg.sp));
           b.style.left = 'calc(' + (sg.cs * 100 / 7) + '% + ' + (sg.cl ? '0px' : 'var(--m)') + ')';
@@ -505,7 +522,7 @@
       // 이어지는 일정은 시작한 날(달의 첫날이면 그 달에서 처음 보이는 날)에 한 번만 보여준다.
       var l2 = all2.filter(function (it) { return it.sp.start === k2 || d2 === 1; });
       var going = k2 === todayIso ? all2.filter(function (it) { return l2.indexOf(it) < 0; }) : [];
-      if (!l2.length && !going.length && !holidays[k2]) continue;
+      if (!l2.length && !going.length && !holidays[k2] && !academic[k2]) continue;
       n++;
       var dw = new Date(y, m, d2).getDay();
       var card = el('button', 'daycard' + (dw === 0 ? ' sun' : '') + (dw === 6 ? ' sat' : '') + (k2 < todayIso ? ' past' : '') + (k2 === todayIso ? ' today' : '') + (holidays[k2] ? ' hol' : ''));
@@ -513,6 +530,7 @@
       var dh = el('span', 'dh', (m + 1) + '월 ' + d2 + '일 (' + DOW[dw] + ')' + (holidays[k2] ? ' ' + holidays[k2] : ''));
       if (k2 === todayIso) dh.appendChild(el('span', 'tdy', '오늘'));
       card.appendChild(dh);
+      (academic[k2] || []).forEach(function (t) { card.appendChild(el('span', 'ac', t)); });
       l2.concat(going).forEach(function (it) {
         var chip = el('span', 'chip ' + it.kind, spanLabel(it.sp));
         var extra = it.sp.range ? it.sp.range + (going.indexOf(it) >= 0 ? ' · 진행 중' : '') : '';
@@ -530,7 +548,7 @@
     var d = new Date(k + 'T12:00:00');
     $('dBig').textContent = String(d.getDate());
     $('dTitle').textContent = d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + DOW[d.getDay()] + ')';
-    $('dSub').textContent = [k === todayIso ? '오늘' : '', holidays[k] || ''].filter(Boolean).join(' · ');
+    $('dSub').textContent = [k === todayIso ? '오늘' : '', holidays[k] || ''].concat(academic[k] || []).filter(Boolean).join(' · ');
     var body = $('dBody'); body.textContent = '';
     var list = sorted(k);
     if (!list.length) body.appendChild(el('div', 'empty', '등록된 일정이 없습니다.'));
@@ -653,6 +671,7 @@
     pill([{ t: '주간보고 반영 ' }, { b: ev.updatedAt || '아직 없음' }]);
 
     timetables = ev.timetable || []; holidays = {}; (ev.holidays || []).forEach(function (h) { holidays[h.date] = h.name; });
+    academic = {}; (ev.academic || []).forEach(function (a) { (academic[a.date] = academic[a.date] || []).push(a.name); });
     if (timetables.length) $('ttLabel').textContent = timetables[0].label || '수업시간표';
     else $('ttWrap').style.display = 'none';
     $('ttOn').checked = ttOn;
